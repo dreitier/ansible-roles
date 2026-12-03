@@ -1,0 +1,26 @@
+# Values for tests/render.yml: the two required variables and one entry for every optional structure
+alloy_prometheus_write_url: https://prometheus.example.com/api/v1/write
+alloy_loki_push_url: https://loki.example.com/loki/api/v1/push
+alloy_ca_file: /etc/ssl/example-ca.crt
+alloy_metric_labels:
+  cluster: example
+alloy_firewall_sources:
+  - 10.0.0.0/24
+alloy_extra_scrapes:
+  - name: example
+    address: 127.0.0.1:9100
+    job: example
+    labels:
+      component: example
+alloy_extra_log_files:
+  - path: /var/log/example/*.log
+    labels:
+      job: example
+      app: example
+    multiline: '^\\d{4}-\\d{2}-\\d{2}'
+alloy_journal_logfmt_metadata:
+  - unit: example.service
+    line_filter: msg=
+    fields: [level, msg]
+os_updates_reboot: true
+journald_storage: volatile

@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Pending updates and reboot state as Prometheus textfile metrics (role os_updates), and the reboot sentinel
+# /run/reboot-required on RHEL-family hosts (Debian writes it itself) – kured reboots Kubernetes nodes on it.
+#
+# Usage: os-updates-textfile <textfile dir> [--after-run [--reboot]]
+#   hourly (timer):  os_updates.prom – pending updates from the metadata cache. The cache is refreshed during the
+#                    day (dnf makecache, apt-daily), so new advisories show up hours before the nightly run.
+#   --after-run:     ExecStartPost of the nightly update service (runs only when it succeeded) – additionally
+#                    os_updates_run.prom: time of the last successful run and what it left pending. Alerts use
+#                    these, not the hourly count (Fedora publishes security updates almost daily).
+#   --reboot:        reboot (shutdown -r +5) when the host needs one – whatever caused it, not only the run's own
+#                    transaction (dnf-automatic's reboot=when-needed only looks at its own transaction).
+set -uo pipefail
+dir=${1:?textfile directory}
+after_run=false reboot_host=false
+for a in "${@:2}"; do
+  case "$a" in
+    --after-run) after_run=true ;;
+    --reboot) reboot_host=true ;;
+  esac
+done
+
+write() { # <file> – content from stdin, atomic
+  local tmp
+  tmp=$(mktemp "${dir}/.os_updates.XXXXXX")
+  cat > "$tmp"
+  chmod 0644 "$tmp"
+  mv "$tmp" "$1"
+}
+
+security=-1 all=-1 reboot=0
+if command -v dnf >/dev/null; then
+  # metadata cache only (-C): refreshed by dnf makecache / the nightly run, the hourly run must stay cheap.
+  # check-update compares with the newest installed version; `updateinfo list --available` would also count
+  # every advisory between two installed kernels (install-only packages keep several versions)
+  # Count package lines only (name.arch version repo): dnf5 prints "No security updates needed, but N update(s)
+  # available" on stdout even with -q; stop at the "Obsoleting Packages" section (its lines repeat packages)
+  pkgs='/^Obsoleting/ { exit } NF >= 3 && $1 ~ /^[^ ]+\.[^ .]+$/'
+  security=$(dnf -q -C check-update --security 2>/dev/null | awk "$pkgs" | wc -l)
+  all=$(dnf -q -C check-update 2>/dev/null | awk "$pkgs" | wc -l)
+  # exit 1 = reboot needed (updated kernel, glibc, systemd, …)
+  if ! dnf -q needs-restarting -r >/dev/null 2>&1; then
+    reboot=1
+    : > /run/reboot-required
+  else
+    rm -f /run/reboot-required
+  fi
+elif command -v apt-get >/dev/null; then
+  upgradable=$(apt list --upgradable 2>/dev/null | tail -n +2)
+  all=$(awk 'NF' <<<"$upgradable" | wc -l)
+  security=$(grep -c -- '-security' <<<"$upgradable")
+  [ -f /run/reboot-required ] && reboot=1
+fi
+
+write "${dir}/os_updates.prom" <<PROM
+# HELP os_updates_pending Package updates available (type security or all); -1 = unknown
+# TYPE os_updates_pending gauge
+os_updates_pending{type="security"} ${security}
+os_updates_pending{type="all"} ${all}
+# HELP os_reboot_required 1 if the host needs a reboot to activate installed updates
+# TYPE os_reboot_required gauge
+os_reboot_required ${reboot}
+# HELP os_updates_metrics_timestamp_seconds Time of this measurement
+# TYPE os_updates_metrics_timestamp_seconds gauge
+os_updates_metrics_timestamp_seconds $(date +%s)
+PROM
+
+if $after_run; then
+  write "${dir}/os_updates_run.prom" <<PROM
+# HELP os_updates_last_run_success_timestamp_seconds End of the last successful nightly update run
+# TYPE os_updates_last_run_success_timestamp_seconds gauge
+os_updates_last_run_success_timestamp_seconds $(date +%s)
+# HELP os_updates_pending_after_run Updates still available right after the last successful run
+# TYPE os_updates_pending_after_run gauge
+os_updates_pending_after_run{type="security"} ${security}
+os_updates_pending_after_run{type="all"} ${all}
+PROM
+  if $reboot_host && [ "$reboot" = 1 ]; then
+    shutdown -r +5 'Rebooting after applying package updates (os_updates)'
+  fi
+fi

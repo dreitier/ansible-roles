@@ -1,0 +1,37 @@
+# Ansible collection dreitier.linux: roles for Linux hosts that live outside the Kubernetes clusters.
+# Installed from git (README.md), not published on Ansible Galaxy.
+namespace: dreitier
+name: linux
+# written by the release workflow (release.config.cjs) – the git tag is the same version
+version: 0.0.0
+readme: README.md
+authors:
+  - dreitier GmbH
+description: Host telemetry (Grafana Alloy), automatic OS updates and journald limits for Linux hosts
+license_file: LICENSE.md
+tags:
+  - linux
+  - monitoring
+  - infrastructure
+repository: https://github.com/dreitier/ansible-roles
+issues: https://github.com/dreitier/ansible-roles/issues
+# installed together with this collection
+dependencies:
+  # ansible.posix.firewalld (role alloy, only with alloy_firewall_sources)
+  ansible.posix: ">=2.0.0"
+build_ignore:
+  - .ansible
+  - .ansible-lint
+  - .editorconfig
+  - .gitignore
+  - .pre-commit-config.yaml
+  - .yamllint
+  - .github
+  - .idea
+  - .vscode
+  - tests
+  - node_modules
+  - renovate.json
+  - release.config.cjs
+  - CLAUDE.md
+  - "*.tar.gz"

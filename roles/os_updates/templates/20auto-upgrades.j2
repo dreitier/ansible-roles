@@ -1,0 +1,6 @@
+// {{ ansible_managed }}
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+// Downloaded .deb files are deleted after each run (apt-get clean) – small SD cards fill up otherwise
+APT::Periodic::CleanInterval "1";

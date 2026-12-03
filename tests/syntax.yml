@@ -1,0 +1,9 @@
+# CI job Build: the installed collection resolves its roles (ansible-playbook --syntax-check tests/syntax.yml)
+- name: Roles of the installed collection
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  roles:
+    - dreitier.linux.alloy
+    - dreitier.linux.os_updates
+    - dreitier.linux.journald

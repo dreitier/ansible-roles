@@ -1,0 +1,15 @@
+# Validated when the role starts; descriptions and defaults: defaults/main.yml
+argument_specs:
+  main:
+    short_description: Size limit and storage mode of the systemd journal
+    options:
+      journald_system_max_use:
+        type: str
+        description: SystemMaxUse of the persistent journal.
+      journald_storage:
+        type: str
+        choices: [persistent, volatile, auto, none]
+        description: Storage=; unset = distribution default.
+      journald_runtime_max_use:
+        type: str
+        description: RuntimeMaxUse, written together with journald_storage.

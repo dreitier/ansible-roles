@@ -1,0 +1,30 @@
+# OS updates of Linux hosts: security updates are installed automatically,
+# everything else (feature updates, release upgrades) stays a manual, planned step.
+#   RHEL family: dnf-automatic (Rocky: dnf-automatic, Fedora: dnf5-plugin-automatic), /etc/dnf/automatic.conf
+#   Debian:      unattended-upgrades
+# Reboots are separate (os_updates_reboot): hosts reboot themselves right after an update run that needs one;
+# Kubernetes nodes never do – kured drains and reboots them one by one, triggered by the
+# sentinel /run/reboot-required that the metrics timer below maintains on every host.
+
+# security | all
+os_updates_upgrade_type: security
+# Update run (systemd OnCalendar) and a random delay on top. Always with an explicit time zone: the hosts run on UTC,
+# a reboot window defined in local time (kured) is missed otherwise
+os_updates_on_calendar: "*-*-* 02:30 Europe/Berlin"
+os_updates_randomized_delay: 20m
+# Reboot after an update run that needs one (new kernel, glibc, systemd, …): true = in the update window
+os_updates_reboot: false
+
+# Debian: unattended-upgrades origins (security only)
+os_updates_debian_origins:
+  - "origin=Debian,codename=${distro_codename}-security,label=Debian-Security"
+# e.g. "origin=Raspberry Pi Foundation,codename=${distro_codename}" on Raspberry Pis
+os_updates_debian_extra_origins: []
+# Debian: files in /etc/apt/apt.conf.d that this role wrote under earlier names (before it moved into this
+# collection) – removed, 52os-updates-unattended-upgrades replaces them
+os_updates_debian_obsolete_conf_files:
+  - 52tg-env-unattended-upgrades
+  - 52basement-unattended-upgrades
+
+# Metrics for Prometheus (textfile collector of node_exporter/Alloy) + reboot sentinel, hourly and after boot
+os_updates_textfile_dir: /var/lib/prometheus/node-exporter

@@ -1,0 +1,6 @@
+# Upper bound of the persistent journal (journald's default is 10 % of the filesystem, up to 4 GB)
+journald_system_max_use: 500M
+# Storage= (persistent, volatile, auto); null = distribution default. Raspberry Pis keep the journal in RAM
+# (SD card wear), RuntimeMaxUse then limits it.
+journald_storage: null
+journald_runtime_max_use: 64M

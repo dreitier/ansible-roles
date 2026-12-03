@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+# Metrics of the run + reboot if needed (role os_updates). ExecStartPost only runs when the update succeeded.
+[Service]
+ExecStartPost=/usr/local/libexec/os-updates-textfile {{ os_updates_textfile_dir }} --after-run{{ ' --reboot' if os_updates_reboot else '' }}

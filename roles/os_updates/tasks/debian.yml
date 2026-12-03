@@ -1,0 +1,72 @@
+- name: Package unattended-upgrades installed
+  ansible.builtin.apt:
+    name: [unattended-upgrades, apt-listchanges]
+    state: present
+
+- name: Periodic apt runs
+  ansible.builtin.template:
+    src: 20auto-upgrades.j2
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Origins and reboot policy
+  ansible.builtin.template:
+    src: 52os-updates-unattended-upgrades.j2
+    dest: /etc/apt/apt.conf.d/52os-updates-unattended-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configuration files of earlier role versions removed
+  ansible.builtin.file:
+    path: "/etc/apt/apt.conf.d/{{ item }}"
+    state: absent
+  loop: "{{ os_updates_debian_obsolete_conf_files }}"
+
+- name: Timer drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/apt-daily-upgrade.timer.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# apt-daily-upgrade.timer runs unattended-upgrade; apt-daily.timer (package lists) keeps its default (twice a day)
+- name: Update window (timer drop-in)
+  ansible.builtin.template:
+    src: timer-override.conf.j2
+    dest: /etc/systemd/system/apt-daily-upgrade.timer.d/schedule.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: _os_updates_dropin
+
+- name: Service drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/apt-daily-upgrade.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Run metrics and reboot (service drop-in)
+  ansible.builtin.template:
+    src: update-service-dropin.conf.j2
+    dest: /etc/systemd/system/apt-daily-upgrade.service.d/os-updates.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: _os_updates_service_dropin
+
+- name: Timers of apt running
+  when: not ansible_check_mode
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    daemon_reload: "{{ _os_updates_dropin is changed or _os_updates_service_dropin is changed }}"
+    enabled: true
+    state: started
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer

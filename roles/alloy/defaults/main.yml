@@ -1,0 +1,42 @@
+# Grafana Alloy on Linux hosts outside a Kubernetes cluster: embedded unix exporter incl. the textfile metrics of
+# role os_updates → Prometheus remote write, systemd journal → Loki. Own small role instead of
+# grafana.grafana.alloy: one package repository, one package, two templates.
+#
+# Required, no default (meta/argument_specs.yml) – unauthenticated write endpoints:
+#   alloy_prometheus_write_url: https://prometheus.example.com/api/v1/write
+#   alloy_loki_push_url:        https://loki.example.com/loki/api/v1/push
+
+# renovate: datasource=github-releases depName=grafana/alloy extractVersion=^v(?<version>.+)$
+alloy_version: 1.21.3
+# Label instance of the metrics and host of the logs, e.g. "{{ inventory_hostname }}.example.internal"
+alloy_instance: "{{ inventory_hostname }}"
+# CA file for both endpoints (private CA, e.g. /etc/ipa/ca.crt); "" = the system trust store
+alloy_ca_file: ""
+# UI/API, also /-/ready – loopback unless something probes it (then e.g. 0.0.0.0:12345 + alloy_firewall_sources)
+alloy_listen_addr: 127.0.0.1:12345
+# firewalld: open the port of alloy_listen_addr for these networks (rich rule per network in
+# alloy_firewall_zone). Empty = no firewall task – hosts without firewalld or with their own rules.
+alloy_firewall_zone: public
+alloy_firewall_sources: []
+alloy_scrape_interval: 30s
+# Extra labels on the node metrics and the journal lines, e.g. cluster: gateway
+alloy_metric_labels: {}
+# Mount points the filesystem collector skips (regex); container storage of rootless Podman etc.
+# Single-quoted: the template writes it into an Alloy string, where the regex dot needs "\\."
+alloy_fs_mount_points_exclude: '^/(dev|proc|sys|run/credentials/.+|run/user/.+|var/lib/containers/.+|home/[^/]+/\\.local/share/containers/.+)($|/)'
+
+# Extra log files → Loki (loki.source.file). Each entry: path (glob), optional exclude (glob), labels (dict,
+# job and app recommended), optional multiline (regex of a record's first line, e.g. Java stack traces).
+# Read access for the user alloy is the caller's business (ACLs, group membership).
+alloy_extra_log_files: []
+
+# logfmt fields of journal lines → structured metadata (filterable in Loki without being labels). Each entry: unit
+# (systemd unit), optional line_filter (substring the line must contain), fields (logfmt keys).
+alloy_journal_logfmt_metadata: []
+
+# Extra scrape targets on the host → same remote write. Each entry: name (Alloy component label), address
+# (host:port), job, optional labels (dict), optional interval. instance = alloy_instance.
+alloy_extra_scrapes: []
+
+# Textfile collector directory (node_exporter's usual path; role os_updates writes its metrics there)
+alloy_textfile_dir: /var/lib/prometheus/node-exporter

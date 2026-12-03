@@ -1,0 +1,68 @@
+# dnf 4 (Rocky): package dnf-automatic, unit dnf-automatic; dnf5 (Fedora): dnf5-plugin-automatic, dnf5-automatic.
+# needs-restarting (metrics/sentinel) comes with dnf-plugins-core resp. dnf5-plugins.
+- name: Package names
+  ansible.builtin.set_fact:
+    _os_updates_dnf5: "{{ ansible_facts.pkg_mgr == 'dnf5' }}"
+
+- name: Packages dnf automatic and needs-restarting installed
+  ansible.builtin.package:
+    name: "{{ ['dnf5-plugin-automatic', 'dnf5-plugins'] if _os_updates_dnf5 else ['dnf-automatic', 'dnf-plugins-core'] }}"
+    state: present
+
+- name: /etc/dnf/automatic.conf
+  ansible.builtin.template:
+    src: automatic.conf.j2
+    dest: /etc/dnf/automatic.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Timer drop-in directory
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ _os_updates_timer }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  vars:
+    _os_updates_timer: "{{ 'dnf5-automatic.timer' if _os_updates_dnf5 else 'dnf-automatic.timer' }}"
+
+- name: Update window (timer drop-in)
+  ansible.builtin.template:
+    src: timer-override.conf.j2
+    dest: "/etc/systemd/system/{{ _os_updates_timer }}.d/schedule.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    _os_updates_timer: "{{ 'dnf5-automatic.timer' if _os_updates_dnf5 else 'dnf-automatic.timer' }}"
+  register: _os_updates_dropin
+
+- name: Service drop-in directory
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ _os_updates_service }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  vars:
+    _os_updates_service: "{{ 'dnf5-automatic.service' if _os_updates_dnf5 else 'dnf-automatic.service' }}"
+
+- name: Run metrics and reboot (service drop-in)
+  ansible.builtin.template:
+    src: update-service-dropin.conf.j2
+    dest: "/etc/systemd/system/{{ _os_updates_service }}.d/os-updates.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    _os_updates_service: "{{ 'dnf5-automatic.service' if _os_updates_dnf5 else 'dnf-automatic.service' }}"
+  register: _os_updates_service_dropin
+
+- name: Timer of dnf automatic running
+  when: not ansible_check_mode
+  ansible.builtin.systemd_service:
+    name: "{{ 'dnf5-automatic.timer' if _os_updates_dnf5 else 'dnf-automatic.timer' }}"
+    daemon_reload: "{{ _os_updates_dropin is changed or _os_updates_service_dropin is changed }}"
+    enabled: true
+    state: started

@@ -1,0 +1,5 @@
+# journald trims to the new limit when it restarts
+- name: Restart journald
+  ansible.builtin.systemd_service:
+    name: systemd-journald
+    state: restarted

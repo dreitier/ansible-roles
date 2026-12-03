@@ -1,0 +1,185 @@
+// {{ ansible_managed }}
+// Host telemetry of a host outside the clusters (role dreitier.linux.alloy): job="node-exporter" as in the cluster,
+// so the node rules and dashboards apply; textfile metrics of role os_updates included.
+
+logging {
+  level = "warn"
+}
+
+// --- Metrics -------------------------------------------------------------------------------------------
+
+prometheus.exporter.unix "host" {
+  // *.prom files of other roles (os_updates: pending updates, reboot required)
+  textfile {
+    directory = "{{ alloy_textfile_dir }}"
+  }
+
+  filesystem {
+    mount_points_exclude = "{{ alloy_fs_mount_points_exclude }}"
+    fs_types_exclude     = "^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|tmpfs)$"
+  }
+
+  netclass {
+    ignored_devices = "^(veth.*|cni.*|podman.*|tap.*|lo)$"
+  }
+
+  netdev {
+    device_exclude = "^(veth.*|cni.*|podman.*|tap.*|lo)$"
+  }
+}
+
+discovery.relabel "host" {
+  targets = prometheus.exporter.unix.host.targets
+
+  rule {
+    target_label = "instance"
+    replacement  = "{{ alloy_instance }}"
+  }
+
+  rule {
+    target_label = "job"
+    replacement  = "node-exporter"
+  }
+{% for name, value in alloy_metric_labels.items() %}
+
+  rule {
+    target_label = "{{ name }}"
+    replacement  = "{{ value }}"
+  }
+{% endfor %}
+}
+
+prometheus.scrape "host" {
+  targets         = discovery.relabel.host.output
+  job_name        = "node-exporter"
+  scrape_interval = "{{ alloy_scrape_interval }}"
+  forward_to      = [prometheus.remote_write.central.receiver]
+}
+
+{% for s in alloy_extra_scrapes %}
+// Extra scrape target (alloy_extra_scrapes)
+prometheus.scrape "{{ s.name }}" {
+  targets = [{
+    "__address__" = "{{ s.address }}",
+    "instance"    = "{{ alloy_instance }}",
+{% for name, value in (s.labels | default({})).items() %}
+    "{{ name }}" = "{{ value }}",
+{% endfor %}
+  }]
+  job_name        = "{{ s.job }}"
+  scrape_interval = "{{ s.interval | default(alloy_scrape_interval) }}"
+  forward_to      = [prometheus.remote_write.central.receiver]
+}
+
+{% endfor %}
+prometheus.remote_write "central" {
+  endpoint {
+    url = "{{ alloy_prometheus_write_url }}"
+{% if alloy_ca_file %}
+
+    tls_config {
+      ca_file = "{{ alloy_ca_file }}"
+    }
+{% endif %}
+  }
+}
+
+// --- Logs ----------------------------------------------------------------------------------------------
+
+loki.relabel "journal" {
+  forward_to = []
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+}
+
+loki.source.journal "journal" {
+  max_age       = "12h"
+  relabel_rules = loki.relabel.journal.rules
+  labels        = { host = "{{ alloy_instance }}", job = "systemd-journal"{% for name, value in alloy_metric_labels.items() %}, {{ name }} = "{{ value }}"{% endfor %} }
+{% if alloy_journal_logfmt_metadata | length > 0 %}
+  forward_to    = [loki.process.journal.receiver]
+{% else %}
+  forward_to    = [loki.write.central.receiver]
+{% endif %}
+}
+{% if alloy_journal_logfmt_metadata | length > 0 %}
+
+// logfmt fields of selected journal lines as structured metadata (alloy_journal_logfmt_metadata), not labels
+loki.process "journal" {
+  forward_to = [loki.write.central.receiver]
+{% for m in alloy_journal_logfmt_metadata %}
+
+  stage.match {
+    selector = `{unit="{{ m.unit }}"}{% if m.line_filter is defined %} |= "{{ m.line_filter }}"{% endif %}`
+
+    stage.logfmt {
+      mapping = { {% for f in m.fields %}"{{ f }}" = ""{% if not loop.last %}, {% endif %}{% endfor %} }
+    }
+
+    stage.structured_metadata {
+      values = { {% for f in m.fields %}"{{ f }}" = ""{% if not loop.last %}, {% endif %}{% endfor %} }
+    }
+  }
+{% endfor %}
+}
+{% endif %}
+
+{% if alloy_extra_log_files | length > 0 %}
+// Extra log files (alloy_extra_log_files); label filename is added by loki.source.file
+local.file_match "files" {
+  path_targets = [
+{% for f in alloy_extra_log_files %}
+    {
+      "__path__" = "{{ f.path }}",
+{% if f.exclude is defined %}
+      "__path_exclude__" = "{{ f.exclude }}",
+{% endif %}
+      "host" = "{{ alloy_instance }}",
+{% for name, value in f.labels.items() %}
+      "{{ name }}" = "{{ value }}",
+{% endfor %}
+    },
+{% endfor %}
+  ]
+}
+
+loki.source.file "files" {
+  targets    = local.file_match.files.targets
+  forward_to = [loki.process.files.receiver]
+}
+
+loki.process "files" {
+  forward_to = [loki.write.central.receiver]
+{% for f in alloy_extra_log_files if f.multiline is defined %}
+
+  stage.match {
+    selector = "{ {% for name, value in f.labels.items() %}{{ name }}=\"{{ value }}\"{% if not loop.last %}, {% endif %}{% endfor %} }"
+
+    stage.multiline {
+      firstline     = "{{ f.multiline }}"
+      max_wait_time = "3s"
+    }
+  }
+{% endfor %}
+}
+
+{% endif %}
+loki.write "central" {
+  endpoint {
+    url = "{{ alloy_loki_push_url }}"
+{% if alloy_ca_file %}
+
+    tls_config {
+      ca_file = "{{ alloy_ca_file }}"
+    }
+{% endif %}
+  }
+}

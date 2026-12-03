@@ -1,0 +1,23 @@
+- name: Drop-in directory of journald
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Journal size limit
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/size.conf
+    content: |
+      # Managed by Ansible (role dreitier.linux.journald)
+      [Journal]
+      SystemMaxUse={{ journald_system_max_use }}
+      {% if journald_storage is not none %}
+      Storage={{ journald_storage }}
+      RuntimeMaxUse={{ journald_runtime_max_use }}
+      {% endif %}
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart journald

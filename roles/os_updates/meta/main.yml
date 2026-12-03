@@ -1,0 +1,13 @@
+galaxy_info:
+  author: dreitier GmbH
+  description: Automatic security updates, update metrics and the reboot sentinel
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Debian
+      versions: [all]
+    - name: EL
+      versions: [all]
+    - name: Fedora
+      versions: [all]
+dependencies: []

@@ -1,0 +1,43 @@
+# CI job Build: the argument specs accept the defaults plus tests/vars.yml, and every template renders.
+# Runs against localhost without privileges – nothing is installed.
+#   ansible-playbook tests/render.yml
+- name: Argument specs and templates
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  # later files win: defaults first, test values last
+  vars_files:
+    - ../roles/alloy/defaults/main.yml
+    - ../roles/os_updates/defaults/main.yml
+    - ../roles/journald/defaults/main.yml
+    - vars.yml
+  vars:
+    render_roles: [alloy, os_updates, journald]
+    render_dir: "{{ lookup('ansible.builtin.env', 'RUNNER_TEMP') | default('/tmp', true) }}/ansible-roles-render"
+  tasks:
+    - name: Argument specs
+      ansible.builtin.validate_argument_spec:
+        argument_spec: >-
+          {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../roles/' ~ item ~ '/meta/argument_specs.yml')
+              | from_yaml).argument_specs.main.options }}
+      loop: "{{ render_roles }}"
+
+    - name: Output directory
+      ansible.builtin.file:
+        path: "{{ render_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Templates of all roles
+      ansible.builtin.find:
+        paths: "{{ playbook_dir }}/../roles"
+        patterns: "*.j2"
+        recurse: true
+      register: render_templates
+
+    - name: Templates render
+      ansible.builtin.template:
+        src: "{{ item }}"
+        dest: "{{ render_dir }}/{{ item | basename | regex_replace('\\.j2$', '') }}"
+        mode: "0644"
+      loop: "{{ render_templates.files | map(attribute='path') | sort }}"

@@ -1,0 +1,118 @@
+- name: Package (RHEL family)
+  when: ansible_facts.os_family == 'RedHat'
+  block:
+    - name: Grafana RPM repository
+      ansible.builtin.yum_repository:
+        name: grafana
+        description: Grafana
+        baseurl: https://rpm.grafana.com
+        gpgkey: https://rpm.grafana.com/gpg.key
+        gpgcheck: true
+        repo_gpgcheck: true
+        sslverify: true
+
+    # In check mode the repository above is not written yet, so dnf can't see the package
+    - name: Alloy package (pinned)
+      ignore_errors: "{{ ansible_check_mode }}"
+      ansible.builtin.dnf:
+        name: "alloy-{{ alloy_version }}"
+        state: present
+        allow_downgrade: true
+      notify: Restart alloy
+
+- name: Package (Debian)
+  when: ansible_facts.os_family == 'Debian'
+  block:
+    - name: Grafana APT key
+      ansible.builtin.get_url:
+        url: https://apt.grafana.com/gpg.key
+        dest: /etc/apt/keyrings/grafana.key
+        mode: "0644"
+
+    # deb822_repository needs python3-debian on the host
+    - name: Package python3-debian installed
+      ansible.builtin.apt:
+        name: python3-debian
+        state: present
+        update_cache: true
+        cache_valid_time: 86400
+
+    # deb822 format (apt_repository is deprecated); replaces the one-line grafana.list of hand-made installs
+    - name: Grafana APT repository
+      # check mode: python3-debian from the task above is not installed yet
+      ignore_errors: "{{ ansible_check_mode }}"
+      ansible.builtin.deb822_repository:
+        name: grafana
+        types: deb
+        uris: https://apt.grafana.com
+        suites: stable
+        components: main
+        signed_by: /etc/apt/keyrings/grafana.key
+      register: _alloy_apt_repo
+
+    - name: Old one-line repository file removed
+      ansible.builtin.file:
+        path: /etc/apt/sources.list.d/grafana.list
+        state: absent
+      register: _alloy_apt_list
+
+    # In check mode the repository above may not be there yet
+    - name: Alloy package (pinned)
+      ignore_errors: "{{ ansible_check_mode }}"
+      ansible.builtin.apt:
+        # Debian package versions carry a revision (1.21.3-1)
+        name: "alloy={{ alloy_version }}*"
+        state: present
+        allow_downgrade: true
+        update_cache: true
+        # a fresh index for a new pin; at most hourly otherwise
+        cache_valid_time: "{{ 0 if (_alloy_apt_repo is changed or _alloy_apt_list is changed) else 3600 }}"
+      notify: Restart alloy
+
+# Journal access for loki.source.journal
+- name: User alloy may read the journal
+  ansible.builtin.user:
+    name: alloy
+    groups: systemd-journal
+    append: true
+  notify: Restart alloy
+
+# Textfile collector directory; role os_updates fills it. Created here too, so the collector
+# doesn't log errors when this role runs first.
+- name: Textfile collector directory
+  ansible.builtin.file:
+    path: "{{ alloy_textfile_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Environment (/etc/sysconfig/alloy, Debian /etc/default/alloy)
+  ansible.builtin.template:
+    src: sysconfig.j2
+    dest: "{{ '/etc/default/alloy' if ansible_facts.os_family == 'Debian' else '/etc/sysconfig/alloy' }}"
+    mode: "0644"
+  notify: Restart alloy
+
+- name: Config
+  ansible.builtin.template:
+    src: config.alloy.j2
+    dest: /etc/alloy/config.alloy
+    mode: "0644"
+  notify: Reload alloy
+
+- name: Firewall – UI/API port from the given networks
+  ansible.posix.firewalld:
+    zone: "{{ alloy_firewall_zone }}"
+    rich_rule: >-
+      rule family="ipv4" source address="{{ item }}"
+      port port="{{ alloy_listen_addr | regex_replace('^.*:', '') }}" protocol="tcp" accept
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ alloy_firewall_sources }}"
+
+- name: Alloy running
+  when: not ansible_check_mode
+  ansible.builtin.systemd_service:
+    name: alloy
+    state: started
+    enabled: true

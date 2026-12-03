@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Pending OS updates and reboot state as Prometheus metrics (role os_updates)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/os-updates-textfile {{ os_updates_textfile_dir }}
+Nice=10
+IOSchedulingClass=idle

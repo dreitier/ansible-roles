@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+# dnf-automatic (dnf 4) / dnf5 automatic – same keys. Schedule: drop-in of the timer (role os_updates).
+[commands]
+upgrade_type = {{ 'security' if os_updates_upgrade_type == 'security' else 'default' }}
+random_sleep = 0
+network_online_timeout = 60
+download_updates = yes
+apply_updates = yes
+# Reboots: the service's ExecStartPost (os-updates-textfile --reboot) – it also catches a reboot that an earlier
+# transaction left pending, when-needed only looks at this run's own transaction
+reboot = never
+reboot_command = "shutdown -r +5 'Rebooting after applying package updates'"
+
+[emitters]
+# result in the journal (→ Loki, unit dnf-automatic / dnf5-automatic)
+emit_via = stdio
+
+[base]
+debuglevel = 1

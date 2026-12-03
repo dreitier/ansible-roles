@@ -1,0 +1,91 @@
+# Validated when the role starts; descriptions and defaults: defaults/main.yml
+argument_specs:
+  main:
+    short_description: Grafana Alloy on a Linux host – node metrics to Prometheus, journal and log files to Loki
+    options:
+      alloy_prometheus_write_url:
+        type: str
+        required: true
+        description: Prometheus remote write endpoint.
+      alloy_loki_push_url:
+        type: str
+        required: true
+        description: Loki push endpoint.
+      alloy_version:
+        type: str
+        description: Package version (pinned).
+      alloy_instance:
+        type: str
+        description: Label instance of the metrics and host of the logs.
+      alloy_ca_file:
+        type: str
+        description: CA file for both endpoints; empty = system trust store.
+      alloy_listen_addr:
+        type: str
+        description: Listen address of Alloy's UI/API.
+      alloy_firewall_zone:
+        type: str
+        description: firewalld zone of alloy_firewall_sources.
+      alloy_firewall_sources:
+        type: list
+        elements: str
+        description: Networks that may reach the port of alloy_listen_addr (firewalld); empty = no firewall task.
+      alloy_scrape_interval:
+        type: str
+        description: Scrape interval of the node metrics and the default of the extra scrapes.
+      alloy_metric_labels:
+        type: dict
+        description: Extra labels on the node metrics and the journal lines.
+      alloy_fs_mount_points_exclude:
+        type: str
+        description: Regex of mount points the filesystem collector skips.
+      alloy_extra_log_files:
+        type: list
+        elements: dict
+        description: Extra log files for Loki.
+        options:
+          path:
+            type: str
+            required: true
+          exclude:
+            type: str
+          labels:
+            type: dict
+            required: true
+          multiline:
+            type: str
+      alloy_journal_logfmt_metadata:
+        type: list
+        elements: dict
+        description: logfmt fields of journal lines that become structured metadata.
+        options:
+          unit:
+            type: str
+            required: true
+          line_filter:
+            type: str
+          fields:
+            type: list
+            elements: str
+            required: true
+      alloy_extra_scrapes:
+        type: list
+        elements: dict
+        description: Extra scrape targets on the host.
+        options:
+          name:
+            type: str
+            required: true
+          address:
+            type: str
+            required: true
+          job:
+            type: str
+            required: true
+          labels:
+            type: dict
+          interval:
+            type: str
+      alloy_textfile_dir:
+        type: path
+        description: Textfile collector directory.

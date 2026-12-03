@@ -1,0 +1,52 @@
+- name: RHEL family (dnf-automatic)
+  ansible.builtin.include_tasks: redhat.yml
+  when: ansible_facts.os_family == 'RedHat'
+
+- name: Debian (unattended-upgrades)
+  ansible.builtin.include_tasks: debian.yml
+  when: ansible_facts.os_family == 'Debian'
+
+- name: Textfile directory
+  ansible.builtin.file:
+    path: "{{ os_updates_textfile_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# not there by default on Debian
+- name: /usr/local/libexec
+  ansible.builtin.file:
+    path: /usr/local/libexec
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Metrics script
+  ansible.builtin.copy:
+    src: os-updates-textfile
+    dest: /usr/local/libexec/os-updates-textfile
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Metrics service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - os-updates-textfile.service
+    - os-updates-textfile.timer
+  register: _os_updates_units
+
+- name: Metrics timer running
+  when: not ansible_check_mode
+  ansible.builtin.systemd_service:
+    name: os-updates-textfile.timer
+    daemon_reload: "{{ _os_updates_units is changed }}"
+    enabled: true
+    state: started
