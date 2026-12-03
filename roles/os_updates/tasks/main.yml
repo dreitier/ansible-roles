@@ -6,12 +6,12 @@
   ansible.builtin.include_tasks: debian.yml
   when: ansible_facts.os_family == 'Debian'
 
+# No owner/group: where a node_exporter package owns the directory (Fedora: prometheus:prometheus), every package
+# update resets them – the script writes as root either way
 - name: Textfile directory
   ansible.builtin.file:
     path: "{{ os_updates_textfile_dir }}"
     state: directory
-    owner: root
-    group: root
     mode: "0755"
 
 # not there by default on Debian
