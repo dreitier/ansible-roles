@@ -3,7 +3,7 @@
 namespace: dreitier
 name: linux
 # written by the release workflow (release.config.cjs) – the git tag is the same version
-version: 1.0.1
+version: 1.0.2
 readme: README.md
 authors:
   - dreitier GmbH
