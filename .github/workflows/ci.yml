@@ -58,9 +58,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # ansible-core version: .github/requirements-ci.txt (Renovate); --force: the runner image ships its own
+      # ansible-core version: .github/requirements-ci.txt (Renovate). Own venv: the runner image ships ansible-core in
+      # a root-owned pipx venv that pipx can't replace
       - name: Install ansible-core
-        run: pipx install --force "$(grep -E '^ansible-core==' .github/requirements-ci.txt)"
+        run: |
+          python3 -m venv "${RUNNER_TEMP}/ansible"
+          "${RUNNER_TEMP}/ansible/bin/pip" install --quiet "$(grep -E '^ansible-core==' .github/requirements-ci.txt)"
+          echo "${RUNNER_TEMP}/ansible/bin" >> "$GITHUB_PATH"
 
       # own collections path: nothing preinstalled on the runner image satisfies a dependency
       - name: Build and install the collection (with its dependencies)
