@@ -6,10 +6,10 @@ argument_specs:
       journald_system_max_use:
         type: str
         description: SystemMaxUse of the persistent journal.
+      # no choices: the default is null (distribution default), which a choices list rejects
       journald_storage:
         type: str
-        choices: [persistent, volatile, auto, none]
-        description: Storage=; unset = distribution default.
+        description: Storage= (persistent, volatile, auto, none); null = distribution default.
       journald_runtime_max_use:
         type: str
         description: RuntimeMaxUse, written together with journald_storage.
