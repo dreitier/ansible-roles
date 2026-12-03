@@ -80,5 +80,5 @@ The ansible-lint hook builds its own environment and needs Python 3.15 on PATH (
 
 CI (`ci.yml`) runs the same hooks (`Lint`) and builds and installs the collection, resolves its roles and renders
 the templates (`Build`). The roles are not executed in CI – test changes from a consuming project with
-`--check --diff` against a real host. Dependencies: Renovate (`renovate.json`, workflow `renovate.yaml`, org-owned
-Renovate GitHub App).
+`--check --diff` against a real host. Dependencies: Renovate (`renovate.json` on top of the presets in
+dreitier/shared-ci-components; run centrally from dreitier/basement, PRs on Mondays).
