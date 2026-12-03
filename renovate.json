@@ -2,20 +2,11 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "ansible-roles: versions marked with # renovate: comments in the roles, collection dependencies (galaxy.yml), GitHub Actions, pre-commit hooks, CI tools. PR titles decide the release: fix(deps) → patch release, ci(deps) → none.",
   "extends": [
-    "config:recommended",
-    ":semanticCommits",
-    ":dependencyDashboard",
-    "helpers:pinGitHubActionDigests"
+    "github>dreitier/shared-ci-components//renovate/default"
   ],
-  "timezone": "Europe/Berlin",
-  "labels": [
-    "dependencies"
+  "schedule": [
+    "* * * * 1"
   ],
-  "prConcurrentLimit": 10,
-  "prHourlyLimit": 0,
-  "pre-commit": {
-    "enabled": true
-  },
   "pip_requirements": {
     "managerFilePatterns": [
       "/(^|/)requirements-ci\\.txt$/"
@@ -43,15 +34,6 @@
       ],
       "semanticCommitType": "fix",
       "semanticCommitScope": "deps"
-    },
-    {
-      "description": "Major updates need a look at the changelog/upgrade notes",
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "addLabels": [
-        "major"
-      ]
     },
     {
       "description": "Pipeline and tooling → ci(deps): no release",
