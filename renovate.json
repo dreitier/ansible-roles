@@ -2,7 +2,8 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "ansible-roles: versions marked with # renovate: comments in the roles, collection dependencies (galaxy.yml), GitHub Actions, pre-commit hooks, CI tools. PR titles decide the release: fix(deps) → patch release, ci(deps) → none.",
   "extends": [
-    "github>dreitier/shared-ci-components//renovate/default"
+    "github>dreitier/shared-ci-components//renovate/default",
+    "github>dreitier/shared-ci-components//renovate/automerge-patch"
   ],
   "schedule": [
     "* * * * 1"
