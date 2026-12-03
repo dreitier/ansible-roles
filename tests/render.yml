@@ -15,6 +15,21 @@
     render_roles: [alloy, os_updates, journald]
     render_dir: "{{ lookup('ansible.builtin.env', 'RUNNER_TEMP') | default('/tmp', true) }}/ansible-roles-render"
   tasks:
+    # the roles' own defaults must pass on their own (journald_storage: null failed with a choices list, 1.0.2)
+    - name: Argument specs with the defaults only
+      ansible.builtin.validate_argument_spec:
+        argument_spec: >-
+          {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../roles/' ~ item ~ '/meta/argument_specs.yml')
+              | from_yaml).argument_specs.main.options }}
+        provided_arguments: >-
+          {{ lookup('ansible.builtin.file', playbook_dir ~ '/../roles/' ~ item ~ '/defaults/main.yml') | from_yaml
+             | combine(render_required if item == 'alloy' else {}) }}
+      loop: "{{ render_roles }}"
+      vars:
+        render_required:
+          alloy_prometheus_write_url: "{{ alloy_prometheus_write_url }}"
+          alloy_loki_push_url: "{{ alloy_loki_push_url }}"
+
     - name: Argument specs
       ansible.builtin.validate_argument_spec:
         argument_spec: >-
