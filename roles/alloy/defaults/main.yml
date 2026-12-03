@@ -7,7 +7,7 @@
 #   alloy_loki_push_url:        https://loki.example.com/loki/api/v1/push
 
 # renovate: datasource=github-releases depName=grafana/alloy extractVersion=^v(?<version>.+)$
-alloy_version: 1.21.3
+alloy_version: 1.22.0
 # Label instance of the metrics and host of the logs, e.g. "{{ inventory_hostname }}.example.internal"
 alloy_instance: "{{ inventory_hostname }}"
 # CA file for both endpoints (private CA, e.g. /etc/ipa/ca.crt); "" = the system trust store
