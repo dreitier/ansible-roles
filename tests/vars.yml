@@ -5,7 +5,7 @@ alloy_ca_file: /etc/ssl/example-ca.crt
 alloy_metric_labels:
   cluster: example
 alloy_firewall_sources:
-  - 10.0.0.0/24
+  - 192.0.2.0/24
 alloy_extra_scrapes:
   - name: example
     address: 127.0.0.1:9100
@@ -22,5 +22,6 @@ alloy_journal_logfmt_metadata:
   - unit: example.service
     line_filter: msg=
     fields: [level, msg]
+os_updates_on_calendar: "*-*-* 03:00 UTC"
 os_updates_reboot: true
 journald_storage: volatile
