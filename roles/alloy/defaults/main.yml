@@ -2,7 +2,7 @@
 # role os_updates → Prometheus remote write, systemd journal → Loki. Own small role instead of
 # grafana.grafana.alloy: one package repository, one package, two templates.
 #
-# Required, no default (meta/argument_specs.yml) – unauthenticated write endpoints:
+# Required, no default (meta/argument_specs.yml); the role sends no credentials to the endpoints:
 #   alloy_prometheus_write_url: https://prometheus.example.com/api/v1/write
 #   alloy_loki_push_url:        https://loki.example.com/loki/api/v1/push
 

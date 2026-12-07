@@ -9,6 +9,7 @@ argument_specs:
         description: Which updates the nightly run installs.
       os_updates_on_calendar:
         type: str
+        required: true
         description: systemd OnCalendar of the update run, with an explicit time zone.
       os_updates_randomized_delay:
         type: str

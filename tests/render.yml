@@ -23,12 +23,16 @@
               | from_yaml).argument_specs.main.options }}
         provided_arguments: >-
           {{ lookup('ansible.builtin.file', playbook_dir ~ '/../roles/' ~ item ~ '/defaults/main.yml') | from_yaml
-             | combine(render_required if item == 'alloy' else {}) }}
+             | combine(render_required[item] | default({})) }}
       loop: "{{ render_roles }}"
       vars:
+        # the required variables (no default) of each role
         render_required:
-          alloy_prometheus_write_url: "{{ alloy_prometheus_write_url }}"
-          alloy_loki_push_url: "{{ alloy_loki_push_url }}"
+          alloy:
+            alloy_prometheus_write_url: "{{ alloy_prometheus_write_url }}"
+            alloy_loki_push_url: "{{ alloy_loki_push_url }}"
+          os_updates:
+            os_updates_on_calendar: "{{ os_updates_on_calendar }}"
 
     - name: Argument specs
       ansible.builtin.validate_argument_spec:

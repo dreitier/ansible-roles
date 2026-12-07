@@ -8,9 +8,10 @@
 
 # security | all
 os_updates_upgrade_type: security
-# Update run (systemd OnCalendar) and a random delay on top. Always with an explicit time zone: the hosts run on UTC,
-# a reboot window defined in local time (kured) is missed otherwise
-os_updates_on_calendar: "*-*-* 02:30 Europe/Berlin"
+# Update run (systemd OnCalendar), required, no default (meta/argument_specs.yml): the schedule belongs to the
+# consumer's inventory, e.g. os_updates_on_calendar: "*-*-* 03:00 UTC". Always with an explicit time zone: a
+# window defined in local time (e.g. kured's reboot window) is missed otherwise on hosts that run on UTC.
+# A random delay on top:
 os_updates_randomized_delay: 20m
 # Reboot after an update run that needs one (new kernel, glibc, systemd, …): true = in the update window
 os_updates_reboot: false
