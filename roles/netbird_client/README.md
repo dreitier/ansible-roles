@@ -10,6 +10,10 @@ hold, service running.
   the role runs `netbird up` (setup key from a temporary file, plus management URL, WireGuard port, host name);
   without it the role fails, so a host that lost its login doesn't go unnoticed. An enrolled host is never
   registered again – `netbird_client_wireguard_port` and the other registration values don't change it.
+- **Local metrics** (`netbird_client_local_metrics`): the client's own Prometheus endpoint, default
+  `127.0.0.1:9191/metrics` – for a local scraper such as role [`alloy`](../alloy) (`alloy_extra_scrapes`). The CLI
+  applies it only while the client is down, so switching it on an enrolled host runs `netbird down && netbird up`
+  once (connections drop for a few seconds); after that the endpoint answers and the task is skipped.
 
 All variables: [`defaults/main.yml`](defaults/main.yml).
 

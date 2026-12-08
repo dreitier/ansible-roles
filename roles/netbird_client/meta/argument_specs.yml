@@ -26,3 +26,9 @@ argument_specs:
         type: list
         elements: str
         description: Further arguments of netbird up at registration.
+      netbird_client_local_metrics:
+        type: bool
+        description: Serve the client's local Prometheus endpoint.
+      netbird_client_local_metrics_address:
+        type: str
+        description: Listen address of the local Prometheus endpoint.

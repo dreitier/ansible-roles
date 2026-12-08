@@ -93,12 +93,16 @@
         mode: "0600"
 
     - name: Netbird up
+      vars:
+        _netbird_client_metrics_args: "{{ ['--enable-local-metrics=' ~ (netbird_client_local_metrics | lower),
+          '--local-metrics-address', netbird_client_local_metrics_address] }}"
       ansible.builtin.command:
         argv: >-
           {{ ['netbird', 'up', '--setup-key-file', _netbird_client_key_file.path,
               '--wireguard-port', netbird_client_wireguard_port | string]
              + (['--management-url', netbird_client_management_url] if netbird_client_management_url else [])
              + (['--hostname', netbird_client_hostname] if netbird_client_hostname else [])
+             + _netbird_client_metrics_args
              + netbird_client_up_extra_args }}
       changed_when: true
   always:
@@ -117,3 +121,36 @@
     msg: >-
       NetBird on {{ inventory_hostname }} is not logged in ({{ _netbird_client_ready.stdout | default('') }}
       {{ _netbird_client_ready.stderr | default('') }}). Register it: run the role with -e netbird_client_setup_key=<key>.
+
+# Local metrics: the endpoint answering at the address is the state. `netbird up` on a connected client only prints
+# "Already connected" and applies no settings, so a change needs down + up (the login persists, no setup key).
+# A freshly registered host got the flags with its `netbird up` above.
+- name: Local metrics endpoint
+  when: _netbird_client_ready.rc == 0
+  ansible.builtin.uri:
+    url: "http://{{ netbird_client_local_metrics_address }}/metrics"
+    status_code: [200, -1]
+    timeout: 5
+  register: _netbird_client_metrics
+  failed_when: false
+  check_mode: false
+
+- name: Local metrics switch
+  when:
+    - _netbird_client_ready.rc == 0
+    - _netbird_client_metrics.status | default(-1) != (200 if netbird_client_local_metrics else -1)
+  block:
+    # check mode skips commands – this shows the reconnect in the plan
+    - name: Local metrics need a reconnect (netbird down + up)
+      when: ansible_check_mode
+      ansible.builtin.debug:
+        msg: "netbird down && netbird up --enable-local-metrics={{ netbird_client_local_metrics | lower }}"
+      changed_when: true
+
+    # If the up with the new setting fails, a plain up restores the connection before the task fails
+    - name: Local metrics switched (netbird down + up)
+      ansible.builtin.shell: >-
+        netbird down &&
+        { netbird up --enable-local-metrics={{ netbird_client_local_metrics | lower }}
+        --local-metrics-address {{ netbird_client_local_metrics_address | quote }} || { netbird up; exit 1; }; }
+      changed_when: true

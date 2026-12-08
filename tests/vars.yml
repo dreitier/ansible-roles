@@ -29,3 +29,4 @@ netbird_client_management_url: https://netbird.example.com
 netbird_client_wireguard_port: 51821
 netbird_client_hostname: example
 netbird_client_up_extra_args: [--disable-dns]
+netbird_client_local_metrics: true

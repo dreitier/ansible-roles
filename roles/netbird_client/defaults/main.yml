@@ -23,3 +23,11 @@ netbird_client_wireguard_port: 51820
 netbird_client_hostname: ""
 # Further arguments of `netbird up` at registration, e.g. ["--disable-dns"]
 netbird_client_up_extra_args: []
+
+# Local Prometheus endpoint of the client (http://<address>/metrics): management/signal connected, peers, peers
+# connected by type (p2p/relay), latency per direct peer. Persisted in the client's profile. The CLI can only change
+# it while the client is down: on an enrolled host a change runs `netbird down && netbird up …`, so the host's
+# NetBird connections drop for a few seconds (once – afterwards the endpoint answers and nothing runs).
+netbird_client_local_metrics: false
+# Listen address; keep it on loopback unless something off the host scrapes it (no authentication)
+netbird_client_local_metrics_address: 127.0.0.1:9191
