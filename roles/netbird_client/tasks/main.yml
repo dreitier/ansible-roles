@@ -1,0 +1,119 @@
+- name: Debian only
+  ansible.builtin.assert:
+    that: ansible_facts.os_family == 'Debian'
+    fail_msg: role netbird_client supports Debian hosts only
+    quiet: true
+
+- name: NetBird APT key
+  ansible.builtin.get_url:
+    url: https://pkgs.netbird.io/debian/public.key
+    dest: /etc/apt/keyrings/netbird.asc
+    mode: "0644"
+
+# deb822_repository needs python3-debian on the host
+- name: Package python3-debian installed
+  ansible.builtin.apt:
+    name: python3-debian
+    state: present
+    update_cache: true
+    cache_valid_time: 86400
+
+# deb822 format; replaces the one-line netbird.list and the dearmored key of hand-made/cloud-init installs
+- name: NetBird APT repository
+  # check mode: python3-debian from the task above is not installed yet
+  ignore_errors: "{{ ansible_check_mode }}"
+  ansible.builtin.deb822_repository:
+    name: netbird
+    types: deb
+    uris: https://pkgs.netbird.io/debian
+    suites: stable
+    components: main
+    signed_by: /etc/apt/keyrings/netbird.asc
+  register: _netbird_client_apt_repo
+
+- name: Old one-line repository file and key removed
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/sources.list.d/netbird.list
+    - /usr/share/keyrings/netbird-archive-keyring.gpg
+  register: _netbird_client_apt_old
+
+# The package's postinst installs and (re)starts the service itself – on an upgrade too.
+# In check mode the repository above may not be there yet.
+- name: NetBird package (pinned)
+  ignore_errors: "{{ ansible_check_mode }}"
+  ansible.builtin.apt:
+    name: "netbird={{ netbird_client_version }}*"
+    state: present
+    allow_downgrade: true
+    allow_change_held_packages: true
+    update_cache: true
+    # a fresh index for a new pin or repository; at most hourly otherwise
+    cache_valid_time: "{{ 0 if (_netbird_client_apt_repo is changed or _netbird_client_apt_old is changed) else 3600 }}"
+
+- name: Package hold
+  ansible.builtin.dpkg_selections:
+    name: netbird
+    selection: "{{ 'hold' if netbird_client_hold else 'install' }}"
+
+- name: NetBird service running
+  when: not ansible_check_mode
+  ansible.builtin.systemd_service:
+    name: netbird
+    state: started
+    enabled: true
+
+# Exit code 0 = Idle/Connecting/Connected, 1 = needs a login (or no daemon)
+- name: Login state
+  ansible.builtin.command: netbird status --check ready
+  register: _netbird_client_ready
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Registration with the setup key
+  when:
+    - _netbird_client_ready.rc != 0
+    - netbird_client_setup_key | length > 0
+    - not ansible_check_mode
+  block:
+    - name: Setup key file
+      ansible.builtin.tempfile:
+        state: file
+        suffix: .netbird-setup-key
+      register: _netbird_client_key_file
+
+    - name: Setup key written
+      no_log: true
+      ansible.builtin.copy:
+        content: "{{ netbird_client_setup_key }}"
+        dest: "{{ _netbird_client_key_file.path }}"
+        mode: "0600"
+
+    - name: Netbird up
+      ansible.builtin.command:
+        argv: >-
+          {{ ['netbird', 'up', '--setup-key-file', _netbird_client_key_file.path,
+              '--wireguard-port', netbird_client_wireguard_port | string]
+             + (['--management-url', netbird_client_management_url] if netbird_client_management_url else [])
+             + (['--hostname', netbird_client_hostname] if netbird_client_hostname else [])
+             + netbird_client_up_extra_args }}
+      changed_when: true
+  always:
+    - name: Setup key file removed
+      when: _netbird_client_key_file.path is defined
+      ansible.builtin.file:
+        path: "{{ _netbird_client_key_file.path }}"
+        state: absent
+
+- name: Host is logged in
+  when:
+    - _netbird_client_ready.rc != 0
+    - netbird_client_setup_key | length == 0
+    - not ansible_check_mode
+  ansible.builtin.fail:
+    msg: >-
+      NetBird on {{ inventory_hostname }} is not logged in ({{ _netbird_client_ready.stdout | default('') }}
+      {{ _netbird_client_ready.stderr | default('') }}). Register it: run the role with -e netbird_client_setup_key=<key>.

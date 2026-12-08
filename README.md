@@ -10,6 +10,7 @@ stay in the consuming projects.
 | [`alloy`](roles/alloy) | Grafana Alloy: node metrics incl. textfile collector → Prometheus remote write, systemd journal and extra log files → Loki | RHEL family, Debian |
 | [`os_updates`](roles/os_updates) | Automatic security updates (dnf-automatic / unattended-upgrades), reboot policy per host, update metrics and the reboot sentinel for kured | RHEL family (dnf 4 and dnf5), Debian |
 | [`journald`](roles/journald) | Size limit and storage mode of the systemd journal | any systemd host |
+| [`netbird_client`](roles/netbird_client) | NetBird client: package pinned and on hold, service, optional registration with a setup key | Debian |
 
 Every role documents its variables in `defaults/main.yml` and validates them when it starts
 (`meta/argument_specs.yml`).

@@ -7,7 +7,7 @@ version: 2.0.0
 readme: README.md
 authors:
   - dreitier GmbH
-description: Host telemetry (Grafana Alloy), automatic OS updates and journald limits for Linux hosts
+description: Host telemetry (Grafana Alloy), automatic OS updates, journald limits and the NetBird client for Linux hosts
 license_file: LICENSE.md
 tags:
   - linux

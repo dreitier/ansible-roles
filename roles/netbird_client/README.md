@@ -1,0 +1,31 @@
+# netbird_client
+
+NetBird client on a Debian host, e.g. a routing peer: package from NetBird's APT repository (deb822, replaces a
+one-line `netbird.list` from cloud-init or a hand-made install), pinned by `netbird_client_version` and on dpkg
+hold, service running.
+
+- **Upgrades** only through `netbird_client_version`. The package's postinst restarts the service, so the host's
+  NetBird connections (and a routing peer's routes) drop for a few seconds.
+- **Registration** (optional): only while `netbird status --check ready` fails. With `netbird_client_setup_key`
+  the role runs `netbird up` (setup key from a temporary file, plus management URL, WireGuard port, host name);
+  without it the role fails, so a host that lost its login doesn't go unnoticed. An enrolled host is never
+  registered again – `netbird_client_wireguard_port` and the other registration values don't change it.
+
+All variables: [`defaults/main.yml`](defaults/main.yml).
+
+```yaml
+- hosts: gateways
+  roles:
+    - dreitier.linux.netbird_client
+  vars:
+    netbird_client_management_url: https://netbird.example.com
+    netbird_client_wireguard_port: 51821
+```
+
+```bash
+# a new or rebuilt host: setup key on the command line, never in the inventory
+ansible-playbook netbird.yml --limit <host> -e netbird_client_setup_key="$(<command that prints the key>)"
+```
+
+The first run has to be a real one: in check mode the package repository is not written yet, so the package
+can't be found.

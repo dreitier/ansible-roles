@@ -7,3 +7,4 @@
     - dreitier.linux.alloy
     - dreitier.linux.os_updates
     - dreitier.linux.journald
+    - dreitier.linux.netbird_client

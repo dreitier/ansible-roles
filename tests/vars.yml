@@ -25,3 +25,7 @@ alloy_journal_logfmt_metadata:
 os_updates_on_calendar: "*-*-* 03:00 UTC"
 os_updates_reboot: true
 journald_storage: volatile
+netbird_client_management_url: https://netbird.example.com
+netbird_client_wireguard_port: 51821
+netbird_client_hostname: example
+netbird_client_up_extra_args: [--disable-dns]
