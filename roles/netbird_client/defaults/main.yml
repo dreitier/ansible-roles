@@ -1,0 +1,25 @@
+# NetBird client on a Debian host (e.g. a routing peer): package from NetBird's APT repository, pinned by
+# netbird_client_version and put on hold, service running. Registration with a setup key is optional and runs
+# only while the daemon needs a login – an enrolled host is never registered again.
+
+# Keep it at the server's version (or one release behind). A version change reinstalls the package; its
+# postinst restarts the service, so the host's NetBird connections drop for a few seconds.
+# renovate: datasource=github-releases depName=netbirdio/netbird extractVersion=^v(?<version>.+)$
+netbird_client_version: 0.85.0
+# dpkg hold on the package: a manual `apt upgrade` doesn't move it past netbird_client_version.
+# unattended-upgrades (role os_updates) doesn't touch it either way – NetBird's repository is not a security origin.
+netbird_client_hold: true
+
+# Registration – only used while `netbird status --check ready` fails (daemon NeedsLogin/LoginFailed/SessionExpired).
+# Setup key, e.g. passed with -e for a rebuilt host; "" = no registration (the role then fails on a host that
+# isn't logged in, so a lost enrollment doesn't go unnoticed). Never put it into an inventory in plain text.
+netbird_client_setup_key: ""
+# Management URL of a self-hosted NetBird, e.g. https://netbird.example.com; "" = NetBird's cloud default
+netbird_client_management_url: ""
+# WireGuard listen port of the client (NetBird's default 51820). Applied at registration only; the client
+# persists it – to change it on an enrolled host: netbird down && netbird up --wireguard-port <port>
+netbird_client_wireguard_port: 51820
+# Peer name in NetBird; "" = the host name
+netbird_client_hostname: ""
+# Further arguments of `netbird up` at registration, e.g. ["--disable-dns"]
+netbird_client_up_extra_args: []

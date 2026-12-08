@@ -1,0 +1,28 @@
+# Validated when the role starts; descriptions and defaults: defaults/main.yml
+argument_specs:
+  main:
+    short_description: NetBird client on a Debian host – pinned package, service, optional setup-key registration
+    options:
+      netbird_client_version:
+        type: str
+        description: Package version (pinned).
+      netbird_client_hold:
+        type: bool
+        description: Put the package on dpkg hold.
+      netbird_client_setup_key:
+        type: str
+        no_log: true
+        description: Setup key for the registration of a host that isn't logged in; empty = no registration.
+      netbird_client_management_url:
+        type: str
+        description: Management URL used at registration; empty = NetBird's default.
+      netbird_client_wireguard_port:
+        type: int
+        description: WireGuard listen port used at registration.
+      netbird_client_hostname:
+        type: str
+        description: Peer name used at registration; empty = the host name.
+      netbird_client_up_extra_args:
+        type: list
+        elements: str
+        description: Further arguments of netbird up at registration.

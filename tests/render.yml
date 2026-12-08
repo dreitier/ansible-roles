@@ -10,9 +10,10 @@
     - ../roles/alloy/defaults/main.yml
     - ../roles/os_updates/defaults/main.yml
     - ../roles/journald/defaults/main.yml
+    - ../roles/netbird_client/defaults/main.yml
     - vars.yml
   vars:
-    render_roles: [alloy, os_updates, journald]
+    render_roles: [alloy, os_updates, journald, netbird_client]
     render_dir: "{{ lookup('ansible.builtin.env', 'RUNNER_TEMP') | default('/tmp', true) }}/ansible-roles-render"
   tasks:
     # the roles' own defaults must pass on their own (journald_storage: null failed with a choices list, 1.0.2)
