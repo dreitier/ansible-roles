@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+# Read by /usr/local/libexec/hcloud-autoreset (role hcloud_autoreset). Pause resets: touch /etc/hcloud-autoreset/disabled
+API_URL={{ hcloud_autoreset_api_url | quote }}
+LABEL_SELECTOR={{ hcloud_autoreset_label_selector | quote }}
+PROBE_ADDRESS={{ hcloud_autoreset_probe_address | quote }}
+PROBE_PORT={{ hcloud_autoreset_probe_port | int }}
+PROBE_TIMEOUT={{ hcloud_autoreset_probe_timeout | int }}
+THRESHOLD={{ hcloud_autoreset_threshold | int }}
+COOLDOWN={{ hcloud_autoreset_cooldown | int }}
+MAX_UNREACHABLE={{ hcloud_autoreset_max_unreachable | int }}
+DRY_RUN={{ hcloud_autoreset_dry_run | bool | lower }}
+TEXTFILE_DIR={{ hcloud_autoreset_textfile_dir | quote }}

@@ -1,0 +1,45 @@
+# Validated when the role starts; descriptions and defaults: defaults/main.yml
+argument_specs:
+  main:
+    short_description: Hard reset of Hetzner Cloud servers that hang
+    options:
+      hcloud_autoreset_token:
+        type: str
+        required: true
+        no_log: true
+        description: Hetzner Cloud API token (Read & Write) of the project.
+      hcloud_autoreset_label_selector:
+        type: str
+        required: true
+        description: Label selector of the servers to watch.
+      hcloud_autoreset_api_url:
+        type: str
+        description: Base URL of the Hetzner Cloud API.
+      hcloud_autoreset_probe_address:
+        type: str
+        choices: [private, public]
+        description: Which address of a server is probed.
+      hcloud_autoreset_probe_port:
+        type: int
+        description: TCP port that is probed.
+      hcloud_autoreset_probe_timeout:
+        type: int
+        description: Seconds per probe.
+      hcloud_autoreset_threshold:
+        type: int
+        description: Seconds a server must stay unreachable before it is reset.
+      hcloud_autoreset_cooldown:
+        type: int
+        description: Seconds between two resets of the same server.
+      hcloud_autoreset_max_unreachable:
+        type: int
+        description: With more unreachable servers at the same time nothing is reset.
+      hcloud_autoreset_dry_run:
+        type: bool
+        description: Only log the resets that would happen.
+      hcloud_autoreset_interval:
+        type: str
+        description: Interval of the check (systemd time span).
+      hcloud_autoreset_textfile_dir:
+        type: path
+        description: Textfile collector directory for the metrics.

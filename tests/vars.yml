@@ -30,3 +30,6 @@ netbird_client_wireguard_port: 51821
 netbird_client_hostname: example
 netbird_client_up_extra_args: [--disable-dns]
 netbird_client_local_metrics: true
+hcloud_autoreset_token: example-token
+hcloud_autoreset_label_selector: cluster=example
+hcloud_autoreset_dry_run: true

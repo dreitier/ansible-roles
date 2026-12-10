@@ -8,3 +8,4 @@
     - dreitier.linux.os_updates
     - dreitier.linux.journald
     - dreitier.linux.netbird_client
+    - dreitier.linux.hcloud_autoreset

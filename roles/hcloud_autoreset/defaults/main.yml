@@ -1,0 +1,30 @@
+# Automatic hard reset of Hetzner Cloud servers that hang: the API reports them "running", but they stop answering
+# on a TCP port (e.g. a VM that completed the shutdown of a reboot and never restarted). Runs on a host outside the
+# watched servers, from a systemd timer (/usr/local/libexec/hcloud-autoreset).
+
+# Hetzner Cloud API token, required, no default (meta/argument_specs.yml). Hetzner tokens can't be limited to
+# servers – use a token of its own (Read & Write) so it can be revoked on its own. Never in the inventory in plain
+# text: pass it from a secret store. Stored on the host as /etc/hcloud-autoreset/auth-header (0600, root).
+# hcloud_autoreset_token:
+# Servers to watch, Hetzner label selector, required, no default – e.g. "cluster=example"
+# hcloud_autoreset_label_selector:
+hcloud_autoreset_api_url: https://api.hetzner.cloud/v1
+
+# Probe: TCP connect to this port of the server's private (first private network) or public IPv4 address
+hcloud_autoreset_probe_address: private
+hcloud_autoreset_probe_port: 22
+hcloud_autoreset_probe_timeout: 3
+
+# Seconds a server must stay unreachable before it is reset – longer than a normal reboot takes
+hcloud_autoreset_threshold: 900
+# Seconds after a reset before the same server may be reset again
+hcloud_autoreset_cooldown: 3600
+# More unreachable servers than this at the same time means a network problem: no resets at all
+hcloud_autoreset_max_unreachable: 1
+# true: log "would reset" only (first rollout, tests)
+hcloud_autoreset_dry_run: false
+# How often the check runs (systemd time span)
+hcloud_autoreset_interval: 1min
+
+# Metrics for Prometheus (textfile collector of node_exporter/Alloy); the directory is created if missing
+hcloud_autoreset_textfile_dir: /var/lib/prometheus/node-exporter

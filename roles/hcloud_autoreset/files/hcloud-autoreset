@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Resets Hetzner Cloud servers that the API reports as "running" but that stop answering on a TCP port – e.g. a
+# VM that finished the shutdown of a reboot and then never restarted (role hcloud_autoreset). Runs from a systemd
+# timer; configuration in /etc/hcloud-autoreset/config, the API token as an HTTP header file next to it.
+#
+# A server counts as unreachable from the first failed probe on; once that lasts THRESHOLD seconds it is reset
+# (hard reset, like the power button), at most once per COOLDOWN seconds. No reset while more than
+# MAX_UNREACHABLE servers of the selector are unreachable at the same time – that's a network problem, not a hung
+# VM. /etc/hcloud-autoreset/disabled or DRY_RUN=true: everything is checked and logged, nothing is reset.
+set -uo pipefail
+
+conf_dir=${HCLOUD_AUTORESET_CONF_DIR:-/etc/hcloud-autoreset}
+state=${STATE_DIRECTORY:-/var/lib/hcloud-autoreset}
+# shellcheck source=/dev/null
+. "$conf_dir/config"
+: "${API_URL:?}" "${LABEL_SELECTOR:?}" "${PROBE_PORT:?}" "${PROBE_TIMEOUT:?}" "${PROBE_ADDRESS:?}" \
+  "${THRESHOLD:?}" "${COOLDOWN:?}" "${MAX_UNREACHABLE:?}" "${DRY_RUN:?}" "${TEXTFILE_DIR:?}"
+
+now=$(date +%s)
+disabled=0
+[ -e "$conf_dir/disabled" ] && disabled=1
+dry_run=0
+[ "$DRY_RUN" = true ] && dry_run=1
+api_up=1
+metrics=()
+
+api() { curl -fsS --max-time 20 -H @"$conf_dir/auth-header" "$@"; }
+
+write_metrics() {
+  local tmp
+  [ -d "$TEXTFILE_DIR" ] || return 0
+  tmp=$(mktemp "$TEXTFILE_DIR/.hcloud_autoreset.XXXXXX") || return 0
+  {
+    echo "# HELP hcloud_autoreset_last_run_timestamp_seconds Time of the last run of hcloud-autoreset."
+    echo "# TYPE hcloud_autoreset_last_run_timestamp_seconds gauge"
+    echo "hcloud_autoreset_last_run_timestamp_seconds $now"
+    echo "# HELP hcloud_autoreset_api_up 1 if the Hetzner Cloud API answered the server list."
+    echo "# TYPE hcloud_autoreset_api_up gauge"
+    echo "hcloud_autoreset_api_up $api_up"
+    echo "# HELP hcloud_autoreset_disabled 1 while resets are paused (/etc/hcloud-autoreset/disabled)."
+    echo "# TYPE hcloud_autoreset_disabled gauge"
+    echo "hcloud_autoreset_disabled $disabled"
+    echo "# HELP hcloud_autoreset_dry_run 1 if resets are only logged."
+    echo "# TYPE hcloud_autoreset_dry_run gauge"
+    echo "hcloud_autoreset_dry_run $dry_run"
+    if [ "${#metrics[@]}" -gt 0 ]; then
+      echo "# HELP hcloud_autoreset_unreachable_seconds How long the server has been unreachable on the probe port (0 = reachable)."
+      echo "# TYPE hcloud_autoreset_unreachable_seconds gauge"
+      printf '%s\n' "${metrics[@]}" | grep '^hcloud_autoreset_unreachable_seconds'
+      echo "# HELP hcloud_autoreset_resets_total Resets triggered by hcloud-autoreset (persisted across runs)."
+      echo "# TYPE hcloud_autoreset_resets_total counter"
+      printf '%s\n' "${metrics[@]}" | grep '^hcloud_autoreset_resets_total'
+      echo "# HELP hcloud_autoreset_last_reset_timestamp_seconds Time of the last reset of the server (0 = never)."
+      echo "# TYPE hcloud_autoreset_last_reset_timestamp_seconds gauge"
+      printf '%s\n' "${metrics[@]}" | grep '^hcloud_autoreset_last_reset_timestamp_seconds'
+    fi
+  } > "$tmp"
+  chmod 0644 "$tmp"
+  mv "$tmp" "$TEXTFILE_DIR/hcloud_autoreset.prom"
+}
+
+selector=$(jq -rn --arg s "$LABEL_SELECTOR" '$s | @uri')
+if ! servers=$(api "$API_URL/servers?label_selector=$selector&per_page=50"); then
+  echo "Hetzner Cloud API not reachable or token rejected – nothing checked" >&2
+  api_up=0
+  write_metrics
+  exit 1
+fi
+
+# id, name, status, probe address
+mapfile -t rows < <(jq -r --arg addr "$PROBE_ADDRESS" '.servers[]
+  | [.id, .name, .status,
+     (if $addr == "public" then (.public_net.ipv4.ip // "") else (.private_net[0].ip // "") end)]
+  | @tsv' <<< "$servers")
+
+due=()
+unreachable=0
+for row in "${rows[@]}"; do
+  IFS=$'\t' read -r id name status ip <<< "$row"
+  since_file="$state/$name.since"
+  down=0
+  if [ "$status" != running ] || [ -z "$ip" ]; then
+    # off, starting, rebuilding, … – not ours to touch
+    rm -f "$since_file"
+  elif timeout "$((PROBE_TIMEOUT + 1))" bash -c "exec 3<>/dev/tcp/$ip/$PROBE_PORT" 2>/dev/null; then
+    if [ -f "$since_file" ]; then
+      echo "$name ($ip) reachable again after $((now - $(cat "$since_file")))s"
+      rm -f "$since_file"
+    fi
+  else
+    [ -f "$since_file" ] || { echo "$now" > "$since_file"; echo "$name ($ip): port $PROBE_PORT unreachable"; }
+    down=$((now - $(cat "$since_file")))
+    unreachable=$((unreachable + 1))
+    [ "$down" -ge "$THRESHOLD" ] && due+=("$id"$'\t'"$name"$'\t'"$down")
+  fi
+  metrics+=("hcloud_autoreset_unreachable_seconds{server=\"$name\"} $down")
+done
+
+if [ "${#due[@]}" -gt 0 ] && [ "$unreachable" -gt "$MAX_UNREACHABLE" ]; then
+  echo "$unreachable servers unreachable (more than $MAX_UNREACHABLE) – network problem? No reset." >&2
+  due=()
+fi
+
+for entry in "${due[@]}"; do
+  IFS=$'\t' read -r id name down <<< "$entry"
+  last=$(cat "$state/$name.last_reset" 2>/dev/null || echo 0)
+  if [ $((now - last)) -lt "$COOLDOWN" ]; then
+    echo "$name unreachable for ${down}s, last reset $((now - last))s ago (cooldown ${COOLDOWN}s) – waiting" >&2
+  elif [ "$disabled" = 1 ]; then
+    echo "$name unreachable for ${down}s – resets paused ($conf_dir/disabled), not resetting" >&2
+  elif [ "$dry_run" = 1 ]; then
+    echo "$name unreachable for ${down}s – dry run, would reset server $id" >&2
+  elif api -X POST "$API_URL/servers/$id/actions/reset" > /dev/null; then
+    echo "$name unreachable for ${down}s – reset server $id"
+    echo "$now" > "$state/$name.last_reset"
+    echo $(( $(cat "$state/$name.resets" 2>/dev/null || echo 0) + 1 )) > "$state/$name.resets"
+    rm -f "$state/$name.since"
+  else
+    echo "$name: reset of server $id failed" >&2
+  fi
+done
+
+for row in "${rows[@]}"; do
+  IFS=$'\t' read -r _ name _ _ <<< "$row"
+  metrics+=("hcloud_autoreset_resets_total{server=\"$name\"} $(cat "$state/$name.resets" 2>/dev/null || echo 0)")
+  metrics+=("hcloud_autoreset_last_reset_timestamp_seconds{server=\"$name\"} $(cat "$state/$name.last_reset" 2>/dev/null || echo 0)")
+done
+write_metrics
