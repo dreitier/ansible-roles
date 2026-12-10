@@ -1,0 +1,73 @@
+- name: Packages curl and jq
+  ansible.builtin.package:
+    name: [curl, jq]
+    state: present
+
+- name: Configuration directory
+  ansible.builtin.file:
+    path: /etc/hcloud-autoreset
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# No owner/group: a node_exporter package may own the directory (see role os_updates)
+- name: Textfile directory
+  ansible.builtin.file:
+    path: "{{ hcloud_autoreset_textfile_dir }}"
+    state: directory
+    mode: "0755"
+
+# not there by default on Debian
+- name: /usr/local/libexec
+  ansible.builtin.file:
+    path: /usr/local/libexec
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Script
+  ansible.builtin.copy:
+    src: hcloud-autoreset
+    dest: /usr/local/libexec/hcloud-autoreset
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configuration
+  ansible.builtin.template:
+    src: config.j2
+    dest: /etc/hcloud-autoreset/config
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: API token (HTTP header file)
+  ansible.builtin.template:
+    src: auth-header.j2
+    dest: /etc/hcloud-autoreset/auth-header
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - hcloud-autoreset.service
+    - hcloud-autoreset.timer
+  register: _hcloud_autoreset_units
+
+- name: Timer running
+  when: not ansible_check_mode
+  ansible.builtin.systemd_service:
+    name: hcloud-autoreset.timer
+    daemon_reload: "{{ _hcloud_autoreset_units is changed }}"
+    enabled: true
+    state: started

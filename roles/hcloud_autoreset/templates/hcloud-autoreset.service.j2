@@ -1,0 +1,16 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Hard reset of hung Hetzner Cloud servers (role hcloud_autoreset)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/hcloud-autoreset
+StateDirectory=hcloud-autoreset
+StateDirectoryMode=0700
+ProtectSystem=strict
+ReadWritePaths={{ hcloud_autoreset_textfile_dir }}
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true

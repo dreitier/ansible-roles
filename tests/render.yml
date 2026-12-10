@@ -11,9 +11,10 @@
     - ../roles/os_updates/defaults/main.yml
     - ../roles/journald/defaults/main.yml
     - ../roles/netbird_client/defaults/main.yml
+    - ../roles/hcloud_autoreset/defaults/main.yml
     - vars.yml
   vars:
-    render_roles: [alloy, os_updates, journald, netbird_client]
+    render_roles: [alloy, os_updates, journald, netbird_client, hcloud_autoreset]
     render_dir: "{{ lookup('ansible.builtin.env', 'RUNNER_TEMP') | default('/tmp', true) }}/ansible-roles-render"
   tasks:
     # the roles' own defaults must pass on their own (journald_storage: null failed with a choices list, 1.0.2)
@@ -34,6 +35,9 @@
             alloy_loki_push_url: "{{ alloy_loki_push_url }}"
           os_updates:
             os_updates_on_calendar: "{{ os_updates_on_calendar }}"
+          hcloud_autoreset:
+            hcloud_autoreset_token: "{{ hcloud_autoreset_token }}"
+            hcloud_autoreset_label_selector: "{{ hcloud_autoreset_label_selector }}"
 
     - name: Argument specs
       ansible.builtin.validate_argument_spec:

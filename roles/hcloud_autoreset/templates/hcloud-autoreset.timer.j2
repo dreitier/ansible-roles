@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Check for hung Hetzner Cloud servers every {{ hcloud_autoreset_interval }} (role hcloud_autoreset)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec={{ hcloud_autoreset_interval }}
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -11,6 +11,7 @@ stay in the consuming projects.
 | [`os_updates`](roles/os_updates) | Automatic security updates (dnf-automatic / unattended-upgrades), reboot policy per host, update metrics and the reboot sentinel for kured | RHEL family (dnf 4 and dnf5), Debian |
 | [`journald`](roles/journald) | Size limit and storage mode of the systemd journal | any systemd host |
 | [`netbird_client`](roles/netbird_client) | NetBird client: package pinned and on hold, service, optional registration with a setup key | Debian |
+| [`hcloud_autoreset`](roles/hcloud_autoreset) | Hard reset of Hetzner Cloud servers that hang (API: running, guest unreachable), e.g. after a reboot that never completed | RHEL family, Debian |
 
 Every role documents its variables in `defaults/main.yml` and validates them when it starts
 (`meta/argument_specs.yml`).
