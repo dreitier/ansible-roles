@@ -5,7 +5,7 @@
 # Keep it at the server's version (or one release behind). A version change reinstalls the package; its
 # postinst restarts the service, so the host's NetBird connections drop for a few seconds.
 # renovate: datasource=github-releases depName=netbirdio/netbird extractVersion=^v(?<version>.+)$
-netbird_client_version: 0.85.0
+netbird_client_version: 0.85.2
 # dpkg hold on the package: a manual `apt upgrade` doesn't move it past netbird_client_version.
 # unattended-upgrades (role os_updates) doesn't touch it either way – NetBird's repository is not a security origin.
 netbird_client_hold: true
