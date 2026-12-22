@@ -3,3 +3,18 @@
   ansible.builtin.systemd_service:
     name: systemd-journald
     state: restarted
+
+# A restarted journald keeps writing to /run until it is told to flush (systemd-journal-flush.service only does that
+# at boot): creates /var/log/journal and moves the current journal there. Runs after the restart (handler order).
+- name: Flush journal to disk
+  when: journald_storage == 'persistent'
+  ansible.builtin.command:
+    cmd: journalctl --flush
+  changed_when: true
+
+# Group systemd-journal and ACLs of the new directory, otherwise only set at the next boot
+- name: Set permissions of the journal directory
+  when: journald_storage == 'persistent'
+  ansible.builtin.command:
+    cmd: systemd-tmpfiles --create --prefix /var/log/journal
+  changed_when: true
