@@ -20,4 +20,7 @@
     owner: root
     group: root
     mode: "0644"
-  notify: Restart journald
+  notify:
+    - Restart journald
+    - Flush journal to disk
+    - Set permissions of the journal directory
