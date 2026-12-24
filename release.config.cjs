@@ -25,19 +25,20 @@ module.exports = {
       {
         preset: 'conventionalcommits',
         presetConfig: {
+          // not in the release notes: hidden for semantic-release 25, effect for 26 (conventionalcommits 10.x)
           types: [
             { type: 'feat', section: 'Features' },
             { type: 'fix', section: 'Bug Fixes' },
             { type: 'perf', section: 'Performance Improvements' },
             { type: 'revert', section: 'Reverts' },
             { type: 'build', scope: 'deps', section: 'Dependencies' },
-            { type: 'build', hidden: true },
-            { type: 'chore', hidden: true },
-            { type: 'ci', hidden: true },
-            { type: 'docs', hidden: true },
-            { type: 'refactor', hidden: true },
-            { type: 'style', hidden: true },
-            { type: 'test', hidden: true },
+            { type: 'build', hidden: true, effect: 'hidden' },
+            { type: 'chore', hidden: true, effect: 'hidden' },
+            { type: 'ci', hidden: true, effect: 'hidden' },
+            { type: 'docs', hidden: true, effect: 'hidden' },
+            { type: 'refactor', hidden: true, effect: 'hidden' },
+            { type: 'style', hidden: true, effect: 'hidden' },
+            { type: 'test', hidden: true, effect: 'hidden' },
           ],
         },
       },
