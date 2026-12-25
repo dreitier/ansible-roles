@@ -1,0 +1,27 @@
+# The repository stays disabled: only the task below uses it. So nothing else moves the package past
+# netbird_client_version, and a problem with NetBird's repository can't break the host's own update runs.
+- name: NetBird DNF repository (disabled)
+  ansible.builtin.yum_repository:
+    name: netbird
+    description: NetBird
+    baseurl: https://pkgs.netbird.io/yum/
+    gpgcheck: true
+    repo_gpgcheck: true
+    gpgkey: https://pkgs.netbird.io/yum/repodata/repomd.xml.key
+    enabled: false
+    mode: "0644"
+
+- name: Installed version # noqa: command-instead-of-module
+  ansible.builtin.command: rpm -q --queryformat '%{VERSION}' netbird
+  register: _netbird_client_rpm
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# dnf itself instead of the module: `dnf -y` accepts the key of the signed repository metadata, and `install` with a
+# version also downgrades. The package's scripts install and (re)start the service.
+- name: NetBird package (pinned) # noqa: command-instead-of-module
+  when: _netbird_client_rpm.rc != 0 or _netbird_client_rpm.stdout != netbird_client_version
+  ansible.builtin.command:
+    argv: [dnf, -y, --enablerepo=netbird, install, "netbird-{{ netbird_client_version }}"]
+  changed_when: true

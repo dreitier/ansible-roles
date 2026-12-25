@@ -1,13 +1,14 @@
-# NetBird client on a Debian host (e.g. a routing peer): package from NetBird's APT repository, pinned by
-# netbird_client_version and put on hold, service running. Registration with a setup key is optional and runs
+# NetBird client on a Debian or RHEL-family host (e.g. a routing peer): package from NetBird's repository, pinned by
+# netbird_client_version and kept there, service running. Registration with a setup key is optional and runs
 # only while the daemon needs a login – an enrolled host is never registered again.
 
 # Keep it at the server's version (or one release behind). A version change reinstalls the package; its
 # postinst restarts the service, so the host's NetBird connections drop for a few seconds.
 # renovate: datasource=github-releases depName=netbirdio/netbird extractVersion=^v(?<version>.+)$
 netbird_client_version: 0.85.2
-# dpkg hold on the package: a manual `apt upgrade` doesn't move it past netbird_client_version.
+# Debian: dpkg hold on the package, a manual `apt upgrade` doesn't move it past netbird_client_version.
 # unattended-upgrades (role os_updates) doesn't touch it either way – NetBird's repository is not a security origin.
+# RHEL family: no effect, NetBird's repository stays disabled there instead.
 netbird_client_hold: true
 
 # Registration – only used while `netbird status --check ready` fails (daemon NeedsLogin/LoginFailed/SessionExpired).

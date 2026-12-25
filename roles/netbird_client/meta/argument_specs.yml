@@ -1,14 +1,14 @@
 # Validated when the role starts; descriptions and defaults: defaults/main.yml
 argument_specs:
   main:
-    short_description: NetBird client on a Debian host – pinned package, service, optional setup-key registration
+    short_description: NetBird client on a Debian or RHEL-family host – pinned package, service, optional setup-key registration
     options:
       netbird_client_version:
         type: str
         description: Package version (pinned).
       netbird_client_hold:
         type: bool
-        description: Put the package on dpkg hold.
+        description: Put the package on dpkg hold (Debian).
       netbird_client_setup_key:
         type: str
         no_log: true

@@ -1,8 +1,12 @@
 # netbird_client
 
-NetBird client on a Debian host, e.g. a routing peer: package from NetBird's APT repository (deb822, replaces a
-one-line `netbird.list` from cloud-init or a hand-made install), pinned by `netbird_client_version` and on dpkg
-hold, service running.
+NetBird client on a Debian or RHEL-family host (e.g. Rocky, Amazon Linux 2023), e.g. a routing peer: package from
+NetBird's repository, pinned by `netbird_client_version`, service running.
+
+- **Debian**: APT repository (deb822, replaces a one-line `netbird.list` from cloud-init or a hand-made install),
+  package on dpkg hold.
+- **RHEL family**: DNF repository, left disabled – only this role uses it, so `dnf upgrade` and dnf-automatic never
+  touch the package.
 
 - **Upgrades** only through `netbird_client_version`. The package's postinst restarts the service, so the host's
   NetBird connections (and a routing peer's routes) drop for a few seconds.
