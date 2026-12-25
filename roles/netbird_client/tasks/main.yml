@@ -1,62 +1,16 @@
-- name: Debian only
+- name: Supported OS family
   ansible.builtin.assert:
-    that: ansible_facts.os_family == 'Debian'
-    fail_msg: role netbird_client supports Debian hosts only
+    that: ansible_facts.os_family in ['Debian', 'RedHat']
+    fail_msg: role netbird_client supports Debian and RHEL-family hosts only
     quiet: true
 
-- name: NetBird APT key
-  ansible.builtin.get_url:
-    url: https://pkgs.netbird.io/debian/public.key
-    dest: /etc/apt/keyrings/netbird.asc
-    mode: "0644"
+- name: Package on Debian
+  ansible.builtin.include_tasks: debian.yml
+  when: ansible_facts.os_family == 'Debian'
 
-# deb822_repository needs python3-debian on the host
-- name: Package python3-debian installed
-  ansible.builtin.apt:
-    name: python3-debian
-    state: present
-    update_cache: true
-    cache_valid_time: 86400
-
-# deb822 format; replaces the one-line netbird.list and the dearmored key of hand-made/cloud-init installs
-- name: NetBird APT repository
-  # check mode: python3-debian from the task above is not installed yet
-  ignore_errors: "{{ ansible_check_mode }}"
-  ansible.builtin.deb822_repository:
-    name: netbird
-    types: deb
-    uris: https://pkgs.netbird.io/debian
-    suites: stable
-    components: main
-    signed_by: /etc/apt/keyrings/netbird.asc
-  register: _netbird_client_apt_repo
-
-- name: Old one-line repository file and key removed
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - /etc/apt/sources.list.d/netbird.list
-    - /usr/share/keyrings/netbird-archive-keyring.gpg
-  register: _netbird_client_apt_old
-
-# The package's postinst installs and (re)starts the service itself – on an upgrade too.
-# In check mode the repository above may not be there yet.
-- name: NetBird package (pinned)
-  ignore_errors: "{{ ansible_check_mode }}"
-  ansible.builtin.apt:
-    name: "netbird={{ netbird_client_version }}*"
-    state: present
-    allow_downgrade: true
-    allow_change_held_packages: true
-    update_cache: true
-    # a fresh index for a new pin or repository; at most hourly otherwise
-    cache_valid_time: "{{ 0 if (_netbird_client_apt_repo is changed or _netbird_client_apt_old is changed) else 3600 }}"
-
-- name: Package hold
-  ansible.builtin.dpkg_selections:
-    name: netbird
-    selection: "{{ 'hold' if netbird_client_hold else 'install' }}"
+- name: Package on RHEL family
+  ansible.builtin.include_tasks: redhat.yml
+  when: ansible_facts.os_family == 'RedHat'
 
 - name: NetBird service running
   when: not ansible_check_mode

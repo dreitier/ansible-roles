@@ -1,9 +1,11 @@
 galaxy_info:
   author: dreitier GmbH
-  description: NetBird client on a Debian host – pinned package, service, optional setup-key registration
+  description: NetBird client on a Debian or RHEL-family host – pinned package, service, optional setup-key registration
   license: MIT
   min_ansible_version: "2.16"
   platforms:
     - name: Debian
+      versions: [all]
+    - name: EL
       versions: [all]
 dependencies: []
